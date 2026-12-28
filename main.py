@@ -1,10 +1,9 @@
-import asyncio
 from contextlib import asynccontextmanager
 from typing import List
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
-import httpx
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import auth
@@ -12,46 +11,20 @@ from database import engine, get_db
 import models
 import schemas
 
-SELF_URL = "https://my-fast-api-vy47.onrender.com/"
-
-
-async def keep_alive():
-  await asyncio.sleep(10)
-  async with httpx.AsyncClient() as client:
-    while True:
-      try:
-        await client.get(SELF_URL)
-      except Exception:
-        pass
-      await asyncio.sleep(600)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-  task = asyncio.create_task(keep_alive())
+  models.Base.metadata.create_all(bind=engine)
   yield
-  task.cancel()
 
-
-models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="User Authentication API",
-    description="Полноценный сервис авторизации и регистрации пользователей с использованием JWT-токенов и SQLite.",
+    description="Полноценный сервис авторизации и регистрации пользователей с использованием JWT-токенов.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
 )
-
-# origins = [
-#     "http://127.0.0.1:5500",
-#     "http://localhost:5500",
-#     "http://localhost:5173",
-#     "http://localhost:5174",
-#     "http://localhost:5175",
-#     "http://localhost:5176",
-# ]
 
 app.add_middleware(
     CORSMiddleware,
@@ -106,7 +79,11 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
       hashed_password=hashed_pwd,
   )
   db.add(new_user)
-  db.commit()
+  try:
+    db.commit()
+  except IntegrityError as exc:
+    db.rollback()
+    raise HTTPException(status_code=400, detail="Пользователь с таким именем или Email уже существует") from exc
   db.refresh(new_user)
   return new_user
 
