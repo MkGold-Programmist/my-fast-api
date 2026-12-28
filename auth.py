@@ -1,13 +1,12 @@
 from datetime import datetime, timedelta, timezone
+from fastapi import HTTPException
 import bcrypt
 from jose import jwt
 import os
 import secrets
 
 SECRET_KEY = os.getenv("SECRET_KEY")
-if not SECRET_KEY:
-    if os.getenv("VERCEL"):
-        raise RuntimeError("Set SECRET_KEY in Vercel before starting the API.")
+if not SECRET_KEY and not os.getenv("VERCEL"):
     SECRET_KEY = secrets.token_urlsafe(32)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
@@ -35,6 +34,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def create_access_token(data: dict) -> str:
+    if not SECRET_KEY:
+        raise HTTPException(503, "Set SECRET_KEY in Vercel to enable login.")
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})

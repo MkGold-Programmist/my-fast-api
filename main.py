@@ -1,21 +1,15 @@
-from contextlib import asynccontextmanager
 from typing import List
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import auth
-from database import engine, get_db
+from database import get_db
 import models
 import schemas
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-  models.Base.metadata.create_all(bind=engine)
-  yield
-
 
 app = FastAPI(
     title="User Authentication API",
@@ -23,7 +17,6 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
-    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -33,6 +26,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", include_in_schema=False)
+def root():
+  return RedirectResponse("/docs")
 
 
 @app.get(
