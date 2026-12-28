@@ -2,8 +2,13 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 from jose import jwt
 import os
+import secrets
 
-SECRET_KEY = os.getenv("SECRET_KEY", "SUPER_SECRET_KEY_CHANGE_ME_IN_PRODUCTION")
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if os.getenv("VERCEL"):
+        raise RuntimeError("Set SECRET_KEY in Vercel before starting the API.")
+    SECRET_KEY = secrets.token_urlsafe(32)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
